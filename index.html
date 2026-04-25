@@ -237,6 +237,8 @@ const TICKET_COLORS = ["#e84040", "#4080f0"]; // 1枚目:赤 2枚目:青
 const BASE_ODDS = [2.5, 3.5, 2.0, 4.5, 6.0];
 
 const px = { fontFamily: "'Press Start 2P', monospace" };
+const COWS_ZEROS = COWS.map(() => 0);
+const COWS_INDEXES = COWS.map((_, i) => i);
 
 function generateProfiles(conds) {
   const ticks = Math.floor(RACE_DURATION / TICK);
@@ -266,7 +268,7 @@ function calcOdds(winCounts, racesPlayed) {
 }
 
 function CowRace() {
-  const [positions, setPositions] = useState(COWS.map(() => 0));
+  const [positions, setPositions] = useState(COWS_ZEROS);
   const [phase, setPhase] = useState("title");
   // --- 新ベットシステム ---
   const [betType, setBetType] = useState("tansho");   // "tansho" | "uchi-tan"
@@ -293,21 +295,21 @@ function CowRace() {
   const [countdown, setCountdown] = useState(3);
   const [history, setHistory] = useState([]);
   const [elapsed, setElapsed] = useState(0);
-  const [ranks, setRanks] = useState(COWS.map((_, i) => i));
+  const [ranks, setRanks] = useState(COWS_INDEXES);
   const [tick, setTick] = useState(0);
   // Odds state: tracks wins per cow
-  const [winCounts, setWinCounts] = useState(COWS.map(() => 0));
+  const [winCounts, setWinCounts] = useState(COWS_ZEROS);
   const [racesPlayed, setRacesPlayed] = useState(0);
-  const [oddsChanges, setOddsChanges] = useState(COWS.map(() => 0)); // +/- direction
+  const [oddsChanges, setOddsChanges] = useState(COWS_ZEROS); // +/- direction
 
-  const posRef = useRef(COWS.map(() => 0));
+  const posRef = useRef(COWS_ZEROS);
   const profileRef = useRef(null);
   const winnerRef = useRef(null);
   const ticketsRef = useRef([]);
   const goalOrderRef = useRef([]);
   const tickRef = useRef(0);
-  const ranksRef = useRef(COWS.map((_, i) => i));
-  const prevRanksRef = useRef(COWS.map((_, i) => i));
+  const ranksRef = useRef(COWS_INDEXES);
+  const prevRanksRef = useRef(COWS_INDEXES);
 
   useEffect(() => { ticketsRef.current = tickets; }, [tickets]);
   useEffect(() => {
@@ -451,7 +453,7 @@ function CowRace() {
     ticketsRef.current = tickets;
     goalOrderRef.current = [];
     setGoalOrder([]);
-    prevRanksRef.current = COWS.map((_, i) => i);
+    prevRanksRef.current = COWS_INDEXES;
     BGM.stop();
     setPhase("countdown");
     setCountdown(3);
@@ -467,15 +469,15 @@ function CowRace() {
 
   const beginRace = () => {
     profileRef.current = generateProfiles(conditionsRef.current);
-    posRef.current = COWS.map(() => 0);
+    posRef.current = COWS_ZEROS;
     winnerRef.current = null;
     tickRef.current = 0;
-    setPositions(COWS.map(() => 0));
+    setPositions(COWS_ZEROS);
     setElapsed(0);
-    setRanks(COWS.map((_, i) => i));
+    setRanks(COWS_INDEXES);
     goalOrderRef.current = [];
     setGoalOrder([]);
-    prevRanksRef.current = COWS.map((_, i) => i);
+    prevRanksRef.current = COWS_INDEXES;
     setTicketResults([]);
     setBalloon(null);
     balloonCountRef.current = 0;
@@ -623,9 +625,9 @@ function CowRace() {
     setGoalOrder([]); goalOrderRef.current = [];
     setResultMsg(""); setElapsed(0); setTick(0);
     setCommentary("");
-    setPositions(COWS.map(() => 0));
-    posRef.current = COWS.map(() => 0);
-    setRanks(COWS.map((_, i) => i));
+    setPositions(COWS_ZEROS);
+    posRef.current = COWS_ZEROS;
+    setRanks(COWS_INDEXES);
   };
 
   const progressPct = Math.min(elapsed / RACE_DURATION * 100, 100);
@@ -676,6 +678,26 @@ function CowRace() {
       transform: `rotate(${(frame % 3) * 5}deg)`,
     }}>💦</div>
   );
+
+  const resetGame = () => {
+    se("tap");
+    setCoins(INITIAL_COINS);
+    setTotalTickets(0);
+    setTickets([]); setTicketResults([]);
+    setPickA(null); setPickB(null);
+    setGoalOrder([]); goalOrderRef.current = [];
+    winnerRef.current = null;
+    setResultMsg("");
+    setPositions(COWS_ZEROS);
+    posRef.current = COWS_ZEROS;
+    setRanks(COWS_INDEXES);
+    tickRef.current = 0;
+    setWinCounts(COWS_ZEROS);
+    setRacesPlayed(0);
+    setHistory([]);
+    BGM.bet();
+    setPhase("bet");
+  };
 
   return (
     <>
@@ -970,35 +992,28 @@ function CowRace() {
               spark: false,
             };
 
+            const ticketIdx = tickets.findIndex(t => t.type==="tansho" ? t.pick===i : (t.picks[0]===i||t.picks[1]===i));
+            const ticketColor = ticketIdx >= 0 ? (TICKET_COLORS[ticketIdx] ?? TICKET_COLORS[0]) : null;
+
             return (
               <div key={i} style={{display:"flex", alignItems:"center", gap:4, marginBottom:5}}>
                 {/* Dot number badge */}
                 <div style={{
                   width:28, height:28, flexShrink:0, borderRadius:"4px",
                   display:"flex", alignItems:"center", justifyContent:"center",
-                  background: tickets.some(t=>t.type==="tansho"?t.pick===i:(t.picks[0]===i||t.picks[1]===i)) ? cow.color : "#1a1a1a",
-                  border: (() => {
-                    const ti = tickets.findIndex(t=>t.type==="tansho"?t.pick===i:(t.picks[0]===i||t.picks[1]===i));
-                    return ti>=0 ? `2px solid ${TICKET_COLORS[ti]??TICKET_COLORS[0]}` : `2px solid ${cow.color}`;
-                  })(),
-                  boxShadow: (() => {
-                    const ti = tickets.findIndex(t=>t.type==="tansho"?t.pick===i:(t.picks[0]===i||t.picks[1]===i));
-                    const tc = ti>=0 ? (TICKET_COLORS[ti]??TICKET_COLORS[0]) : null;
-                    return tc ? `0 0 0 1px ${tc}, 2px 2px 0 #000` : "2px 2px 0 #000";
-                  })(),
+                  background: ticketIdx >= 0 ? cow.color : "#1a1a1a",
+                  border: ticketIdx >= 0 ? `2px solid ${ticketColor}` : `2px solid ${cow.color}`,
+                  boxShadow: ticketColor ? `0 0 0 1px ${ticketColor}, 2px 2px 0 #000` : "2px 2px 0 #000",
                   animation: isWinner ? "spin 0.6s linear infinite" : "none",
                   position:"relative", overflow:"visible"
                 }}>
-                  <span style={{...px, fontSize:10, color: tickets.some(t=>t.type==="tansho"?t.pick===i:(t.picks[0]===i||t.picks[1]===i)) ? "#fff" : cow.color, lineHeight:1}}>
+                  <span style={{...px, fontSize:10, color: ticketIdx >= 0 ? "#fff" : cow.color, lineHeight:1}}>
                     {cow.number}
                   </span>
-                  {(() => {
-                    const ti = tickets.findIndex(t=>t.type==="tansho"?t.pick===i:(t.picks[0]===i||t.picks[1]===i));
-                    if (ti < 0) return null;
-                    const tc = TICKET_COLORS[ti] ?? TICKET_COLORS[0];
-                    const t = tickets[ti];
+                  {ticketIdx >= 0 && (() => {
+                    const t = tickets[ticketIdx];
                     const label = t.type==="uchi-tan" && t.picks[1]===i ? "2" : "1";
-                    return <div style={{position:"absolute", top:-5, right:-5, width:9, height:9, borderRadius:"50%", background:tc, border:"1px solid #000", fontSize:5, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:"bold"}}>{label}</div>;
+                    return <div style={{position:"absolute", top:-5, right:-5, width:9, height:9, borderRadius:"50%", background:ticketColor, border:"1px solid #000", fontSize:5, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:"bold"}}>{label}</div>;
                   })()}
                 </div>
 
@@ -1394,25 +1409,7 @@ function CowRace() {
                 ? `+¥${(coins - INITIAL_COINS).toLocaleString()} 利益`
                 : `-¥${(INITIAL_COINS - coins).toLocaleString()} 損失`}
             </div>
-            <button onClick={()=>{
-              se("tap");
-              setCoins(INITIAL_COINS);
-              setTotalTickets(0);
-              setTickets([]); setTicketResults([]);
-              setPickA(null); setPickB(null);
-              setGoalOrder([]); goalOrderRef.current=[];
-              winnerRef.current = null;
-      setResultMsg("");
-              setPositions(COWS.map(()=>0));
-              posRef.current = COWS.map(()=>0);
-              setRanks(COWS.map((_,i)=>i));
-              tickRef.current = 0;
-              setWinCounts(COWS.map(()=>0));
-              setRacesPlayed(0);
-              setHistory([]);
-              BGM.bet();
-              setPhase("bet");
-            }} style={{...px, padding:"10px 24px", border:"3px solid #8a5aba", background:"#2a1040", color:"#c8a0f0", fontSize:9, cursor:"pointer", boxShadow:"3px 3px 0 #1a0a30"}}>
+            <button onClick={resetGame} style={{...px, padding:"10px 24px", border:"3px solid #8a5aba", background:"#2a1040", color:"#c8a0f0", fontSize:9, cursor:"pointer", boxShadow:"3px 3px 0 #1a0a30"}}>
               🔄 もう一度
             </button>
 
